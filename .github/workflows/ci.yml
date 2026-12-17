@@ -54,6 +54,11 @@ jobs:
         run: go test -timeout 600s ./...
       - name: Race test
         run: go test -race -timeout 900s ./...
+      - name: Test vendored Sessionbus SDK regressions
+        # ./... skips vendor, and go test succeeds if a refresh drops all tests.
+        run: |
+          test -s vendor/github.com/antst/sessionbus/bus/sdk/go/transfer_lifecycle_test.go
+          go test -mod=vendor -race -count=100 github.com/antst/sessionbus/bus/sdk/go
       - name: Vet
         run: go vet ./...
       - name: Lint
