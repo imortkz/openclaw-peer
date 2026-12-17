@@ -1,6 +1,6 @@
 import net from "node:net";
 import kit from "@sessionbus/kit";
-import { workspaceTransferExecutor } from "./transfer.js";
+import { pinWorkspace, workspaceTransferExecutor } from "./transfer.js";
 import { resolveConfig } from "./config.js";
 import { resolveLanes } from "./lanes.js";
 import { createBridgeServer } from "./bridge.js";
@@ -21,11 +21,13 @@ const { connectPeer, ProtocolError } = kit;
  */
 class OwnedPeer {
   #peer;
+  #checkWorkspace;
   #controller = new AbortController();
   #tasks = new Set();
   #sockets = new Set();
 
-  constructor(identity, deliver, env, options = {}) {
+  constructor(identity, deliver, env, { checkWorkspace, ...options } = {}) {
+    this.#checkWorkspace = checkWorkspace;
     const connect = options.connect || ((path) => net.createConnection(path));
     this.#peer = connectPeer(identity, deliver, env, {
       ...options,
@@ -54,6 +56,7 @@ class OwnedPeer {
   async action(action, args, signal) {
     if (this.#controller.signal.aborted) throw this.#controller.signal.reason || new Error("peer disposed");
     if (this.#tasks.size >= 256) throw new Error("sessionbus owner work limit reached");
+    if (["transfer.offer", "transfer.request", "transfer.accept"].includes(action)) this.#checkWorkspace();
     const cancel = signal ? AbortSignal.any([signal, this.#controller.signal]) : this.#controller.signal;
     const task = this.#peer.caller.action(action, args, cancel);
     this.#tasks.add(task);
@@ -170,9 +173,10 @@ export function createPeerService(api, deps = {}) {
       const peerEnv = { SESSIONBUS_SOCKET: resolved.socket };
       // SDK bindings defer filesystem access until prepare. Never reinterpret
       // a pending relative path under a different agent workspace.
-      let transferRoot;
+      let checkWorkspace = () => { throw new Error("transfer workspace unavailable"); };
       try {
-        transferRoot = deps.lanes?.resolveAgentWorkspaceDir?.(openclawConfig, agentId, env);
+        const resolveRoot = (cfg) => deps.lanes?.resolveAgentWorkspaceDir?.(cfg, agentId, env);
+        checkWorkspace = pinWorkspace(resolveRoot(openclawConfig), () => resolveRoot(runtime.config.current() ?? openclawConfig));
       } catch {
         // A missing workspace disables file access, not ordinary messaging.
         logger.warn?.("sessionbus: transfer workspace unavailable for " + agentId);
@@ -200,11 +204,8 @@ export function createPeerService(api, deps = {}) {
         {
           connect: deps.connect,
           schedule: deps.schedule,
-          transferExecutor: workspaceTransferExecutor(() => {
-            const current = deps.lanes?.resolveAgentWorkspaceDir?.(runtime.config.current() ?? openclawConfig, agentId, env);
-            if (current !== transferRoot) throw new Error("transfer workspace changed; restart peer");
-            return transferRoot;
-          }),
+          checkWorkspace,
+          transferExecutor: workspaceTransferExecutor(checkWorkspace),
         },
       );
       peers.set(agentId, peer);

@@ -332,6 +332,7 @@ func (g *transferGeneration) create(ctx context.Context, method string, params a
 			return nil
 		})
 		if !installed {
+			b.cancel()
 			g.mu.Lock()
 			g.provisional--
 			g.owner.mu.Lock()
@@ -645,6 +646,10 @@ func (g *transferGeneration) start(p protocol.TransferStart) (protocol.TransferS
 func (g *transferGeneration) stream(b *transferBinding) {
 	defer close(b.worker)
 	b.mu.Lock()
+	if b.ended {
+		b.mu.Unlock()
+		return
+	}
 	source, size := b.source, b.size
 	b.mu.Unlock()
 	digest := sha256.New()

@@ -29,6 +29,7 @@ type Wrapper struct {
 	mu                sync.Mutex
 	key, acpSessionID string
 	workspace         string
+	workspaceInfo     os.FileInfo
 	permissionMode    string
 	reasoningEffort   string
 	process           *acp.Process
@@ -328,6 +329,7 @@ func (w *Wrapper) attach(ctx context.Context, lock *host.SessionLock, agentID, k
 	}
 	w.key, w.acpSessionID, w.process, w.lock, w.permissionMode, w.reasoningEffort = key, acpSessionID, process, lock, open.PermissionMode, open.ReasoningEffort
 	w.workspace = cwd
+	w.workspaceInfo, _ = os.Stat(cwd) // Fail closed for transfers only.
 	w.mu.Unlock()
 	return kit.OpenResult{SessionID: key}, nil
 }
@@ -988,6 +990,7 @@ func (w *Wrapper) Close(context.Context, kit.SessionCloseRequest) error {
 	p, sid, lock := w.process, w.acpSessionID, w.lock
 	w.process, w.lock, w.acpSessionID, w.key, w.active = nil, nil, "", "", nil
 	w.workspace = ""
+	w.workspaceInfo = nil
 	done := make(chan struct{})
 	w.closing = done
 	w.mu.Unlock()

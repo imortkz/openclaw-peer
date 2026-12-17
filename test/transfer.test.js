@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { workspaceTransferExecutor } from "../src/transfer.js";
+import { pinWorkspace, workspaceTransferExecutor } from "../src/transfer.js";
 import { createToolFactory } from "../src/tool.js";
 import { createPeerService } from "../src/service.js";
 import { createFakeDaemon } from "./support/fake-daemon.js";
@@ -165,8 +165,7 @@ test("a pending offer must not read the next workspace after a config reload", {
     } } } },
   };
   const chunks = [];
-  let done;
-  const finished = new Promise((resolve) => { done = resolve; });
+
   const daemon = createFakeDaemon({ methods: {
     "transfer.offer": () => ({
       id: "tx-reload", sender: "openclaw-main@testhost", receiver: "other@testhost",
@@ -176,7 +175,7 @@ test("a pending offer must not read the next workspace after a config reload", {
       chunks.push(Buffer.from(data, "base64"));
       return { offset: offset + chunks.at(-1).length };
     },
-    "transfer.finish": (args) => { done(); return { ...args, outcome: "completed" }; },
+
   } }, { capabilities: ["transfer/1"] });
   const service = createPeerService({ runtime: { config: { current: () => config } } }, {
     connect: (path) => daemon.connect(path),
@@ -190,18 +189,62 @@ test("a pending offer must not read the next workspace after a config reload", {
   await service.start({ logger: {} });
   await service.peerFor("main").ready;
   const tool = createToolFactory(service)({ agentId: "main", sessionKey: "agent:main:main" });
-  const result = await tool.execute("test", { action: "transfer.offer", arguments: { target: "other@testhost", source: "report" } });
+  const offer = { target: "other@testhost", source: "report" };
+  const result = await tool.execute("test", { action: "transfer.offer", arguments: offer });
   assert.ok(!result.isError, result.content[0].text);
   const id = JSON.parse(result.content[0].text).id;
   config = { ...config, root: b };
-  try {
-    await daemon.callPeer("transfer.prepare", { id, role: "source" });
-  } catch (error) {
-    assert.equal(error.message, "internal"); // SDK maps endpoint I/O errors to internal.
-    assert.equal(chunks.length, 0);
-    return; // Refusing a stale binding is safe.
-  }
-  await daemon.callPeer("transfer.start", { id, role: "source", size: 4, credit: 262144 });
-  await finished;
-  assert.equal(Buffer.concat(chunks).toString(), "AAAA");
+  await assert.rejects(daemon.callPeer("transfer.prepare", { id, role: "source" }), /internal/);
+  assert.equal(chunks.length, 0);
 });
+
+test("root replacement invalidates pending destinations and stays invalid after reversal", async (t) => {
+  const parent = await mkdtemp(join(tmpdir(), "ocp-pin-"));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const a = join(parent, "a"), b = join(parent, "b"), link = join(parent, "current");
+  await mkdir(a);
+  await mkdir(b);
+  await symlink(a, link);
+  const check = pinWorkspace(link, () => link);
+  const file = await workspaceTransferExecutor(check).openTransferDestination(new AbortController().signal, "out", false);
+  await rm(link);
+  await symlink(b, link);
+  const result = await file.commit();
+  assert.equal(result.published, false);
+  assert.match(result.error.message, /workspace changed/);
+  await file.abort();
+  await rm(link);
+  await symlink(a, link);
+  assert.throws(check, /workspace changed/);
+  assert.deepEqual(await readdir(a), []);
+  assert.deepEqual(await readdir(b), []);
+});
+for (const [action, args] of [
+  ["transfer.offer", { target: "other@testhost", source: "report" }],
+  ["transfer.request", { target: "other@testhost", what: "report", destination: "out" }],
+  ["transfer.accept", { id: "tx-in", destination: "out" }],
+  ["transfer.accept", { id: "tx-in", source: "report" }],
+]) {
+  test(action + " refuses a changed root before RPC, even if restored afterwards", async (t) => {
+    let root = tmpdir();
+    let calls = 0;
+    const config = { agents: { entries: { main: {} } }, plugins: { entries: { sessionbus: { config: {
+      socket: "/tmp/dot-fake-sessionbus.sock", agents: { main: { enabled: true, groups: ["g"] } },
+    } } } } };
+    const daemon = createFakeDaemon({ methods: {
+      [action]: () => { calls++; throw new Error("unexpected binding"); },
+    } }, { capabilities: ["transfer/1"] });
+    const service = createPeerService({ runtime: { config: { current: () => config } } }, {
+      connect: (path) => daemon.connect(path), lanes: { resolveAgentWorkspaceDir: () => root },
+    });
+    t.after(async () => { await service.stop(); await daemon.close(); });
+    await service.start({ logger: {} });
+    await service.peerFor("main").ready;
+    const tool = createToolFactory(service)({ agentId: "main", sessionKey: "agent:main:main" });
+    for (root of ["/", tmpdir()]) {
+      const result = await tool.execute("test", { action, arguments: args });
+      assert.match(result.content[0].text, /workspace changed/);
+    }
+    assert.equal(calls, 0);
+  });
+}

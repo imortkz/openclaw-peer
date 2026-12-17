@@ -131,9 +131,23 @@ func TestParityLaneFileTransfer(t *testing.T) {
 	pending := map[string]string{"id": transferID(data)}
 	data, err = b.bridge.SendAction("transfer.status", pending)
 	b.must(err)
-	if transferID(data) != pending["id"] {
-		t.Fatal("status returned a different transfer")
+	var status protocol.TransferDescriptor
+	b.must(json.Unmarshal(data, &status))
+	if status.ID != pending["id"] || status.State != "offered" {
+		t.Fatalf("unexpected status: %s", data)
 	}
-	_, err = b.bridge.SendAction("transfer.cancel", pending)
+	data, err = b.bridge.SendAction("transfer.cancel", pending)
 	b.must(err)
+	var terminal protocol.TransferTerminal
+	b.must(json.Unmarshal(data, &terminal))
+	if terminal.ID != status.ID || terminal.Outcome != "cancelled" {
+		t.Fatalf("unexpected cancel: %s", data)
+	}
+	late := filepath.Join(outside, "late")
+	if _, err = peer.Caller.Action(ctx, "transfer.accept", raw(map[string]string{"id": status.ID, "destination": late})); err == nil {
+		t.Fatal("accepted cancelled offer")
+	}
+	if _, err = os.Stat(late); !os.IsNotExist(err) {
+		t.Fatalf("unexpected late destination: %v", err)
+	}
 }

@@ -30,6 +30,7 @@ func TestWorkspaceTransferExecutor(t *testing.T) {
 		t.Fatal("unopened lane had a workspace")
 	}
 	w.workspace = workspace
+	w.workspaceInfo, _ = os.Stat(workspace)
 	src, err := w.OpenTransferSource(ctx, "input")
 	must(err)
 	buf, err := io.ReadAll(src)
@@ -86,5 +87,11 @@ func TestWorkspaceTransferExecutor(t *testing.T) {
 		if strings.HasPrefix(entry.Name(), ".sessionbus-transfer-") {
 			t.Errorf("leftover temp: %s", entry.Name())
 		}
+	}
+	must(os.Rename(workspace, workspace+".old"))
+	must(os.Mkdir(workspace, 0o700))
+	must(os.WriteFile(filepath.Join(workspace, "input"), []byte("different"), 0o600))
+	if _, err := w.OpenTransferSource(context.Background(), "input"); err == nil {
+		t.Fatal("read replacement workspace")
 	}
 }

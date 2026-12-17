@@ -56,7 +56,7 @@ sent with each prompt. If the model does not support the requested level, that r
 | --- | --- |
 | `default` or omitted | Approve reads, searches, and fetches; deny exec and other requests. |
 | `bypassPermissions` | Approve every request. |
-| `plan` | Deny every request. |
+| `plan` | Deny every ACP permission request. Sessionbus file transfers are independent (see [file policy](../docs/FILE-TRANSFER.md)). |
 
 The agent's own exec rules decide whether a permission request arises. Every request that reaches the worker is answered. The caller's mode determines the answer; the operator sets no separate ceiling.
 

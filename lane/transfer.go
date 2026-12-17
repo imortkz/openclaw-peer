@@ -3,6 +3,7 @@ package lane
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -57,6 +58,14 @@ func (w *Wrapper) transferWorkspace() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.bridgeLost || w.nativeLost || w.closing != nil {
+		return ""
+	}
+	if w.workspaceInfo == nil {
+		return ""
+	}
+	current, err := os.Stat(w.workspace)
+	if err != nil || !current.IsDir() || !os.SameFile(w.workspaceInfo, current) {
+		w.workspaceInfo = nil
 		return ""
 	}
 	return w.workspace

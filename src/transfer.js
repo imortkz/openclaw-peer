@@ -1,8 +1,30 @@
+import { realpathSync, statSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import transferFS from "@sessionbus/kit/sdk/js/transfer-filesystem.js";
 
 const { FilesystemTransferExecutor } = transferFS;
+
+// Keep a changed root disabled for this peer, even if the config flips back.
+// Check synchronously before submitting a binding, and again at prepare/commit.
+export function pinWorkspace(initial, current) {
+  if (!isAbsolute(initial)) throw new Error("transfer workspace unavailable");
+  const root = realpathSync(initial);
+  const identity = statSync(root, { bigint: true });
+  let valid = identity.isDirectory();
+  return () => {
+    try {
+      if (valid && current() === initial && realpathSync(initial) === root) {
+        const now = statSync(root, { bigint: true });
+        if (now.dev === identity.dev && now.ino === identity.ino) return initial;
+      }
+    } catch {
+      // Do not leak local path details to the caller.
+    }
+    valid = false;
+    throw new Error("transfer workspace changed; restart peer");
+  };
+}
 
 function inside(root, file) {
   const rel = relative(root, file);

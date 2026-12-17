@@ -28,7 +28,7 @@ wait: {session_id:string, run_id?:string, timeout_ms?:nonnegative integer}; non-
 ack: {session_id:string, run_id:string}; acknowledge the oldest terminal record: for state=done, first receive and use its result/outcome/native reason; for state=unavailable, first record/report its reason (there is no result). Both states must be acknowledged to advance the cursor. Never acknowledge running or infer an acknowledgeable record from an RPC error. Repeating an acknowledgment is idempotent, without returning the answer again. No skipping older records; unavailable does not claim a native terminal. Closing, auto-close or worker loss makes unacknowledged output unavailable; collection does not reset the retirement deadline.
 interrupt: {session_id:string}; acknowledgment is not terminal completion.
 close: {session_id:string, forget?:boolean}; forget: {session_id:string} closes with forget=true.
-transfer.offer: {target:string, source:string, name?:string}; offer a local file.
+transfer.offer: {target:string, source:string, name?:string}; offer a local file. Without name the recipient sees the source basename before acceptance.
 transfer.request: {target:string, what:string, destination:string, name?:string}; ask a peer for a file.
 transfer.accept: {id:string, source:string} when answering a request, or {id:string, destination:string} when accepting an offer.
 transfer.cancel: {id:string}; cancel an outstanding transfer.
