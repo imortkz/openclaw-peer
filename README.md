@@ -21,6 +21,24 @@ An enabled agent is a full Sessionbus peer, on the same footing as `claude-peer`
 - its own host offers `openclaw-peer` lanes: other peers can run the agents you list in `lanes.agents`, with any
   model those agents are allowed to use (see [`describe`](#what-describe-shows-other-peers)).
 
+## File exchange
+
+Starting with **v0.2.2**, peers and lanes can exchange files over Sessionbus
+0.5.16. Both ends must support transfers. For example, to send a report:
+
+1. Sender: `transfer.offer {target:"receiver@host", source:"report.csv", name:"attachment.csv"}`.
+2. Receiver: verify the sender, then call `transfer.accept {id:"<offer id>", destination:"incoming/report.csv"}`.
+3. Wait for the **completed** notice. Acceptance only starts the transfer.
+
+Each side chooses its own local path. Create the destination directory first;
+OpenClaw will not overwrite a file. Paths are confined to the agent workspace
+or the lane's admitted working directory. Restart the peer after changing its
+workspace. Without an explicit name, the offer reveals the source basename.
+
+Enable transfers only for trusted agents: lane `plan` mode does **not** prevent
+file writes through Sessionbus. See the [file exchange guide](docs/FILE-TRANSFER.md)
+for `transfer.request`, `transfer.status`, `transfer.cancel` and policy details.
+
 ## Prerequisites
 
 - Linux or macOS (amd64, arm64)
@@ -33,7 +51,7 @@ An enabled agent is a full Sessionbus peer, on the same footing as `claude-peer`
 curl -fsSL https://raw.githubusercontent.com/imortkz/openclaw-peer/main/scripts/install.sh | sh
 ```
 
-The installer takes the latest release (`OPENCLAW_PEER_VERSION=v0.2.1` pins one), checks its checksum, installs
+The installer takes the latest release (`OPENCLAW_PEER_VERSION=v0.2.2` pins one), checks its checksum, installs
 the lane worker as `~/.local/bin/openclaw-peer` and puts the plugin package beside it. It changes nothing else and
 prints the remaining steps: install the plugin into OpenClaw, restart the Gateway, and — for lanes — add
 `openclaw-peer` to `SESSIONBUS_PRODUCTS` in the Sessionbus `service.env`.
@@ -187,10 +205,3 @@ Conformance table: [the plugin guide](docs/GUIDE.md#conformance-with-sessionbus-
 ## License
 
 [MIT](LICENSE)
-
-### File exchange
-
-With Sessionbus 0.5.16, the `sessionbus` tool can offer, request, accept, cancel,
-and check file transfers from ordinary agents and lanes. Paths stay local to
-each endpoint and are limited to its workspace. Existing destinations are not
-overwritten. See the [file exchange guide](docs/FILE-TRANSFER.md) for examples.

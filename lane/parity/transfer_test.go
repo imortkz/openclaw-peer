@@ -117,7 +117,19 @@ func TestParityLaneFileTransfer(t *testing.T) {
 	b.must(err)
 	requestID := transferID(data)
 	eventually(t, "lane sees pull request", func() bool {
-		return strings.Contains(fmt.Sprint(b.callerEvents("prompt")), requestID)
+		// A completion notice can still have a turn open. In that case the
+		// request goes to lane.steer instead of starting another ACP prompt.
+		for _, prompt := range b.callerEvents("prompt") {
+			if strings.Contains(fmt.Sprint(prompt["text"]), requestID) {
+				return true
+			}
+		}
+		for _, ev := range b.bridge.Log() {
+			if ev.Method == "lane.steer" && strings.Contains(fmt.Sprint(ev.Params["text"]), requestID) {
+				return true
+			}
+		}
+		return false
 	})
 	_, err = b.bridge.SendAction("transfer.accept", map[string]string{"id": requestID, "source": "large"})
 	b.must(err)
