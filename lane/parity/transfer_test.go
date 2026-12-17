@@ -25,7 +25,7 @@ func TestParityLaneFileTransfer(t *testing.T) {
 	defer cancel()
 	offers := make(chan string, 1)
 	peer, err := kit.ConnectPeerContext(ctx, kit.PeerIdentity{
-		SessionID: "files", Product: "test", Groups: []string{"lanetest"},
+		SessionID: "files", Product: "test", Info: map[string]any{}, Groups: []string{"lanetest"},
 	}, func(_ context.Context, _ kit.PeerIdentity, d kit.DeliveryRequest) (kit.DeliveryReceipt, error) {
 		var n struct {
 			Kind string `json:"kind"`
@@ -106,4 +106,34 @@ func TestParityLaneFileTransfer(t *testing.T) {
 		got, err := os.ReadFile(destination)
 		return err == nil && string(got) == "lane to peer"
 	})
+
+	// Pull a multi-chunk file. Wait for the request notice before binding a source.
+	payload := strings.Repeat("0123456789abcdef", 65537)
+	b.must(os.WriteFile(filepath.Join(laneRoot, "large"), []byte(payload), 0o600))
+	pulled := filepath.Join(outside, "pulled")
+	data, err = peer.Caller.Action(ctx, "transfer.request", raw(map[string]string{
+		"target": laneID, "what": "large test file", "destination": pulled,
+	}))
+	b.must(err)
+	requestID := transferID(data)
+	eventually(t, "lane sees pull request", func() bool {
+		return strings.Contains(fmt.Sprint(b.callerEvents("prompt")), requestID)
+	})
+	_, err = b.bridge.SendAction("transfer.accept", map[string]string{"id": requestID, "source": "large"})
+	b.must(err)
+	eventually(t, "pull publishes all bytes", func() bool {
+		got, err := os.ReadFile(pulled)
+		return err == nil && string(got) == payload
+	})
+
+	data, err = b.bridge.SendAction("transfer.offer", map[string]string{"target": "files@lanetest", "source": "output"})
+	b.must(err)
+	pending := map[string]string{"id": transferID(data)}
+	data, err = b.bridge.SendAction("transfer.status", pending)
+	b.must(err)
+	if transferID(data) != pending["id"] {
+		t.Fatal("status returned a different transfer")
+	}
+	_, err = b.bridge.SendAction("transfer.cancel", pending)
+	b.must(err)
 }

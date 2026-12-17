@@ -150,3 +150,58 @@ test("Gateway tool transfers bytes both ways using the negotiated JS SDK", { tim
   await daemon.callPeer("transfer.notice", { kind: "terminal", ...received });
   assert.deepEqual(await readFile(join(workspace, "received.bin")), contents);
 });
+
+test("a pending offer must not read the next workspace after a config reload", { timeout: 5000 }, async (t) => {
+  const parent = await mkdtemp(join(tmpdir(), "ocp-reload-"));
+  const a = join(parent, "a"), b = join(parent, "b");
+  await mkdir(a);
+  await mkdir(b);
+  await writeFile(join(a, "report"), "AAAA");
+  await writeFile(join(b, "report"), "BBBB");
+  let config = {
+    root: a, agents: { entries: { main: {} } },
+    plugins: { entries: { sessionbus: { config: {
+      socket: "/tmp/dot-fake-sessionbus.sock", agents: { main: { enabled: true, groups: ["g"] } },
+    } } } },
+  };
+  const chunks = [];
+  let done;
+  const finished = new Promise((resolve) => { done = resolve; });
+  const daemon = createFakeDaemon({ methods: {
+    "transfer.offer": () => ({
+      id: "tx-reload", sender: "openclaw-main@testhost", receiver: "other@testhost",
+      created_by: "source", name: "report", state: "offered", bytes: 0,
+    }),
+    "transfer.chunk": ({ offset, data }) => {
+      chunks.push(Buffer.from(data, "base64"));
+      return { offset: offset + chunks.at(-1).length };
+    },
+    "transfer.finish": (args) => { done(); return { ...args, outcome: "completed" }; },
+  } }, { capabilities: ["transfer/1"] });
+  const service = createPeerService({ runtime: { config: { current: () => config } } }, {
+    connect: (path) => daemon.connect(path),
+    lanes: { resolveAgentWorkspaceDir: (cfg) => cfg.root },
+  });
+  t.after(async () => {
+    await service.stop();
+    await daemon.close();
+    await rm(parent, { recursive: true, force: true });
+  });
+  await service.start({ logger: {} });
+  await service.peerFor("main").ready;
+  const tool = createToolFactory(service)({ agentId: "main", sessionKey: "agent:main:main" });
+  const result = await tool.execute("test", { action: "transfer.offer", arguments: { target: "other@testhost", source: "report" } });
+  assert.ok(!result.isError, result.content[0].text);
+  const id = JSON.parse(result.content[0].text).id;
+  config = { ...config, root: b };
+  try {
+    await daemon.callPeer("transfer.prepare", { id, role: "source" });
+  } catch (error) {
+    assert.equal(error.message, "internal"); // SDK maps endpoint I/O errors to internal.
+    assert.equal(chunks.length, 0);
+    return; // Refusing a stale binding is safe.
+  }
+  await daemon.callPeer("transfer.start", { id, role: "source", size: 4, credit: 262144 });
+  await finished;
+  assert.equal(Buffer.concat(chunks).toString(), "AAAA");
+});

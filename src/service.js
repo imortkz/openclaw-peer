@@ -168,6 +168,15 @@ export function createPeerService(api, deps = {}) {
         ...(binding.name ? { name: binding.name } : {}),
       };
       const peerEnv = { SESSIONBUS_SOCKET: resolved.socket };
+      // SDK bindings defer filesystem access until prepare. Never reinterpret
+      // a pending relative path under a different agent workspace.
+      let transferRoot;
+      try {
+        transferRoot = deps.lanes?.resolveAgentWorkspaceDir?.(openclawConfig, agentId, env);
+      } catch {
+        // A missing workspace disables file access, not ordinary messaging.
+        logger.warn?.("sessionbus: transfer workspace unavailable for " + agentId);
+      }
       const peer = new OwnedPeer(
         identity,
         (_signal, request) =>
@@ -191,8 +200,11 @@ export function createPeerService(api, deps = {}) {
         {
           connect: deps.connect,
           schedule: deps.schedule,
-          transferExecutor: workspaceTransferExecutor(() =>
-            deps.lanes?.resolveAgentWorkspaceDir?.(runtime.config.current() ?? openclawConfig, agentId, env)),
+          transferExecutor: workspaceTransferExecutor(() => {
+            const current = deps.lanes?.resolveAgentWorkspaceDir?.(runtime.config.current() ?? openclawConfig, agentId, env);
+            if (current !== transferRoot) throw new Error("transfer workspace changed; restart peer");
+            return transferRoot;
+          }),
         },
       );
       peers.set(agentId, peer);
