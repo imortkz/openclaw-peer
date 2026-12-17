@@ -1,5 +1,6 @@
 import net from "node:net";
 import kit from "@sessionbus/kit";
+import { workspaceTransferExecutor } from "./transfer.js";
 import { resolveConfig } from "./config.js";
 import { resolveLanes } from "./lanes.js";
 import { createBridgeServer } from "./bridge.js";
@@ -187,7 +188,12 @@ export function createPeerService(api, deps = {}) {
             request,
           ),
         peerEnv,
-        { connect: deps.connect, schedule: deps.schedule },
+        {
+          connect: deps.connect,
+          schedule: deps.schedule,
+          transferExecutor: workspaceTransferExecutor(() =>
+            deps.lanes?.resolveAgentWorkspaceDir?.(runtime.config.current() ?? openclawConfig, agentId, env)),
+        },
       );
       peers.set(agentId, peer);
       attachTerminalCloseLogging(agentId, peer);

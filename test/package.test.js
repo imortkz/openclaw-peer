@@ -129,9 +129,9 @@ test("configSchema rejects a non-array groups", () => {
   assert.equal(validator.Check({ agents: { advisor: { enabled: true, groups: "g" } } }), false);
 });
 
-test("kit is pinned to exactly 0.5.12 in package.json and the lockfile", () => {
-  assert.equal(pkg.dependencies["@sessionbus/kit"], "0.5.12");
-  assert.equal(lockfile.packages["node_modules/@sessionbus/kit"].version, "0.5.12");
+test("kit is pinned to exactly 0.5.16 in package.json and the lockfile", () => {
+  assert.equal(pkg.dependencies["@sessionbus/kit"], "0.5.16");
+  assert.equal(lockfile.packages["node_modules/@sessionbus/kit"].version, "0.5.16");
 });
 
 // Identifiers that would indicate this plugin bypasses an OpenClaw trust

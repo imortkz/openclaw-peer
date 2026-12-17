@@ -49,7 +49,7 @@ Diagrams of the plugin and the lane worker: [docs/ARCHITECTURE.md](ARCHITECTURE.
 - Node must meet the installed OpenClaw release's requirement: 2026.8.2 accepts
   `>=22.22.3 <23 || >=24.15.0 <25 || >=25.9.0`; 2026.9.5+ requires
   `>=24.16.0 <25 || >=26.1.0`.
-- Sessionbus 0.5.12 (at least 0.5.8 on every host that runs lanes: an older daemon still sends
+- Sessionbus 0.5.16 for file exchange (at least 0.5.8 on every host that runs lanes: an older daemon still sends
   `idle_message`, which the worker refuses, so no lane opens).
 - The OpenClaw Gateway and the Sessionbus daemon run under the same OS user (the daemon socket is
   reached in-process; no network hop).

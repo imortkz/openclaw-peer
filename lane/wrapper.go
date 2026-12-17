@@ -28,6 +28,7 @@ type Wrapper struct {
 	shutdown          func()
 	mu                sync.Mutex
 	key, acpSessionID string
+	workspace         string
 	permissionMode    string
 	reasoningEffort   string
 	process           *acp.Process
@@ -264,7 +265,7 @@ func (w *Wrapper) Open(ctx context.Context, request kit.OpenRequest) (kit.OpenRe
 			return kit.OpenResult{}, err
 		}
 	}
-	return w.attach(ctx, lock, agent.ID, key, request.Open, func(p *acp.Process) (string, error) {
+	return w.attach(ctx, lock, agent.ID, key, cwd, request.Open, func(p *acp.Process) (string, error) {
 		var created struct {
 			SessionID string `json:"sessionId"`
 		}
@@ -281,7 +282,7 @@ func (w *Wrapper) Open(ctx context.Context, request kit.OpenRequest) (kit.OpenRe
 // attach starts the ACP child for an Open (fresh or resume), runs open to create or resume the
 // ACP session, registers the lane key with the plugin over the bridge, and publishes the lane
 // fields. On any failure the child is closed and the lock released.
-func (w *Wrapper) attach(ctx context.Context, lock *host.SessionLock, agentID, key string, open kit.OpenOptions, session func(p *acp.Process) (acpSessionID string, err error)) (kit.OpenResult, error) {
+func (w *Wrapper) attach(ctx context.Context, lock *host.SessionLock, agentID, key, cwd string, open kit.OpenOptions, session func(p *acp.Process) (acpSessionID string, err error)) (kit.OpenResult, error) {
 	process, err := acp.Start(ctx, []string{"openclaw", "acp"}, w.cfg.ChildEnv(os.Environ()))
 	if err != nil {
 		_ = lock.Close()
@@ -326,6 +327,7 @@ func (w *Wrapper) attach(ctx context.Context, lock *host.SessionLock, agentID, k
 		return cleanup(errors.New("lane bridge lost"))
 	}
 	w.key, w.acpSessionID, w.process, w.lock, w.permissionMode, w.reasoningEffort = key, acpSessionID, process, lock, open.PermissionMode, open.ReasoningEffort
+	w.workspace = cwd
 	w.mu.Unlock()
 	return kit.OpenResult{SessionID: key}, nil
 }
@@ -490,7 +492,7 @@ func (w *Wrapper) openResume(ctx context.Context, request kit.OpenRequest) (kit.
 	if err != nil {
 		return kit.OpenResult{}, err
 	}
-	return w.attach(ctx, lock, agent.ID, key, request.Open, func(p *acp.Process) (string, error) {
+	return w.attach(ctx, lock, agent.ID, key, cwd, request.Open, func(p *acp.Process) (string, error) {
 		if err := p.Call(ctx, "session/resume", map[string]any{"sessionId": key, "cwd": cwd, "mcpServers": []any{}}, nil); err != nil {
 			return "", err
 		}
@@ -985,6 +987,7 @@ func (w *Wrapper) Close(context.Context, kit.SessionCloseRequest) error {
 	}
 	p, sid, lock := w.process, w.acpSessionID, w.lock
 	w.process, w.lock, w.acpSessionID, w.key, w.active = nil, nil, "", "", nil
+	w.workspace = ""
 	done := make(chan struct{})
 	w.closing = done
 	w.mu.Unlock()

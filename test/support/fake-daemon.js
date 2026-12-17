@@ -792,7 +792,8 @@ export function createFakeDaemon(scripted = {}, options = {}) {
     entries.set(id, entry);
     state.entry = entry;
     // The peer may already be gone (plugin stopped before its hello completed): nobody awaits this write.
-    state.connection.result(request, {}).catch(() => {});
+    const capabilities = params.info?.sessionbus_transfer === 1 && options.capabilities;
+    state.connection.result(request, capabilities ? { capabilities } : {}).catch(() => {});
   }
 
   function flush() {
@@ -852,6 +853,11 @@ export function createFakeDaemon(scripted = {}, options = {}) {
     link(other) {
       linked.set(other.host, other);
       other._linked.set(host, api);
+    },
+    /** Drive an SDK machine request over the current connection. */
+    callPeer(method, params) {
+      if (!current) throw new Error("fake daemon has no active connection");
+      return current.connection.call(method, params);
     },
     /** Issue a daemon-initiated `message.deliver` on the most recent connection. */
     async deliver(params, signal) {

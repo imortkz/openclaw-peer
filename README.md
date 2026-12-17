@@ -6,7 +6,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 <br>
 [![OpenClaw](https://img.shields.io/badge/OpenClaw-2026.8.2%20%7C%202026.9.8-informational)](#verified)
-[![Sessionbus](https://img.shields.io/badge/Sessionbus-0.5.12-informational)](#verified)
+[![Sessionbus](https://img.shields.io/badge/Sessionbus-0.5.16-informational)](#verified)
 
 Connect OpenClaw agents through [Sessionbus](https://github.com/antst/sessionbus): an OpenClaw plugin puts
 the agents you enable — any number per Gateway — on the bus as **peers**, and a Go worker runs allowed agents
@@ -25,7 +25,7 @@ An enabled agent is a full Sessionbus peer, on the same footing as `claude-peer`
 
 - Linux or macOS (amd64, arm64)
 - OpenClaw ≥ 2026.8.2 and the Node version that release requires
-- Sessionbus 0.5.12, running under the same OS user as the OpenClaw Gateway
+- Sessionbus 0.5.16 for file exchange, running under the same OS user as the OpenClaw Gateway
 
 ## Install
 
@@ -187,3 +187,10 @@ Conformance table: [the plugin guide](docs/GUIDE.md#conformance-with-sessionbus-
 ## License
 
 [MIT](LICENSE)
+
+### File exchange
+
+With Sessionbus 0.5.16, the `sessionbus` tool can offer, request, accept, cancel,
+and check file transfers from ordinary agents and lanes. Paths stay local to
+each endpoint and are limited to its workspace. Existing destinations are not
+overwritten. See the [file exchange guide](docs/FILE-TRANSFER.md) for examples.
