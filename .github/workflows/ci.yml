@@ -14,7 +14,7 @@ env:
   ACTIONLINT_VERSION: 'v1.7.7'
   # Matches the vendored Go kit (lane/vendor/github.com/antst/sessionbus); the Go parity
   # tests start a private daemon and fail by name when these binaries are missing.
-  SESSIONBUS_VERSION: 'v0.5.12'
+  SESSIONBUS_VERSION: 'v0.5.16'
 
 jobs:
   go:
@@ -41,7 +41,7 @@ jobs:
         env:
           GOFLAGS: ''
         run: |
-          git clone --depth 1 --branch "$SESSIONBUS_VERSION" https://github.com/antst/sessionbus sessionbus-src
+          git clone --depth 1 --branch "$SESSIONBUS_VERSION" https://github.com/sessionbus/sessionbus sessionbus-src
           (cd sessionbus-src && go build -o "$RUNNER_TEMP/sessionbus-bin/" ./bus/cmd/sessionbus ./bus/cmd/sessionbus-call)
           echo "$RUNNER_TEMP/sessionbus-bin" >> "$GITHUB_PATH"
       - name: Format

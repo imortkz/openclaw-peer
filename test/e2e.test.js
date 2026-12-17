@@ -54,6 +54,10 @@ test("enabled agent says hello with the exact identity", async (t) => {
     agent_id: "advisor",
     session_key: BOUND_SESSION_KEY,
     openclaw_version: "2026.8.2",
+    sessionbus_transfer: 1,
+    sessionbus_unknown_transfer: 1,
+    sessionbus_availability: 1,
+    sessionbus_policy: 1,
   });
 });
 

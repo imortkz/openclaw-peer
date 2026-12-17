@@ -358,7 +358,7 @@ func TestPackageArchive(t *testing.T) {
 		names = append(names, h.Name)
 	}
 	sort.Strings(names)
-	want := []string{"LICENSE", "README.md", "docs/GUIDE.md", "ROLE", "SOURCE.txt", "THIRD-PARTY-NOTICES.txt", "install", "openclaw-peer", "openclaw-sessionbus-peer-" + strings.TrimPrefix(release, "v") + ".tgz"}
+	want := []string{"LICENSE", "README.md", "docs/GUIDE.md", "docs/FILE-TRANSFER.md", "ROLE", "SOURCE.txt", "THIRD-PARTY-NOTICES.txt", "install", "openclaw-peer", "openclaw-sessionbus-peer-" + strings.TrimPrefix(release, "v") + ".tgz"}
 	sort.Strings(want)
 	if strings.Join(names, "|") != strings.Join(want, "|") {
 		t.Fatalf("members: %v want %v", names, want)

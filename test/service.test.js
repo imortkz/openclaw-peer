@@ -80,9 +80,9 @@ test("two enabled + one disabled: two hellos with correct identity, third has no
   const advisorHello = daemon.hellos.find((h) => h.session_id === "openclaw-advisor");
   const otherHello = daemon.hellos.find((h) => h.session_id === "openclaw-other");
   assert.deepEqual(advisorHello.groups, ["g"]);
-  assert.deepEqual(advisorHello.info, { agent_id: "advisor", session_key: "agent:advisor:main", openclaw_version: "2026.8.2" });
+  assert.deepEqual(advisorHello.info, { agent_id: "advisor", session_key: "agent:advisor:main", openclaw_version: "2026.8.2", sessionbus_transfer: 1, sessionbus_unknown_transfer: 1, sessionbus_availability: 1, sessionbus_policy: 1 });
   assert.equal(otherHello.name, "Other");
-  assert.deepEqual(otherHello.info, { agent_id: "other", session_key: "agent:other:main", openclaw_version: "2026.8.2" });
+  assert.deepEqual(otherHello.info, { agent_id: "other", session_key: "agent:other:main", openclaw_version: "2026.8.2", sessionbus_transfer: 1, sessionbus_unknown_transfer: 1, sessionbus_availability: 1, sessionbus_policy: 1 });
   assert.equal(service.peerFor("third"), undefined);
 
   await service.stop();

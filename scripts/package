@@ -25,11 +25,11 @@ trap 'exit 1' HUP INT TERM
 cp "$repo/scripts/archive-install" "$stage/install"
 cp "$repo/LICENSE" "$repo/README.md" "$repo/scripts/THIRD-PARTY-NOTICES.txt" "$stage/"
 mkdir "$stage/docs"
-cp "$repo/docs/GUIDE.md" "$stage/docs/"
+cp "$repo/docs/GUIDE.md" "$repo/docs/FILE-TRANSFER.md" "$stage/docs/"
 printf 'openclaw\n' > "$stage/ROLE"
 printf '%s\n' "$revision" > "$stage/SOURCE.txt"
 plugin="openclaw-sessionbus-peer-$version.tgz"
 [ -f "$stage/$plugin" ] || { echo 'Plugin package missing' >&2; exit 1; }
 archive="$output/openclaw-peer-$goos-$goarch.tar.gz"
-tar -czf "$archive" -C "$stage" openclaw-peer "$plugin" install ROLE SOURCE.txt LICENSE README.md docs/GUIDE.md THIRD-PARTY-NOTICES.txt
+tar -czf "$archive" -C "$stage" openclaw-peer "$plugin" install ROLE SOURCE.txt LICENSE README.md docs/GUIDE.md docs/FILE-TRANSFER.md THIRD-PARTY-NOTICES.txt
 printf '%s\n' "$archive"

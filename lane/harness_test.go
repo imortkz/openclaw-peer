@@ -286,7 +286,10 @@ func (e *testEnv) startMode(mode startMode, extra ...string) *harness {
 		t.Cleanup(bridge.Close)
 		w := lane.New(cfg, bridge)
 		h.wrapper = w
-		worker := kit.NewWorker(w)
+		worker, err := kit.NewWorkerWithTransfers(w, w)
+		if err != nil {
+			t.Fatal(err)
+		}
 		w.SetCaller(worker.Caller())
 		w.SetShutdown(worker.Shutdown)
 		go func() { _ = worker.Serve(context.Background()); close(h.gone) }()

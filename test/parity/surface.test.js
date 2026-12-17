@@ -63,6 +63,7 @@ test("arguments schema is the closed union of kit action fields", { timeout: 100
   const expected = {};
   for (const name of REQUEST_DEFINITIONS) Object.assign(expected, definitions[name].properties);
 
+  for (const field of ["id", "source", "destination", "what"]) expected[field] = { type: "string" };
   const args = root.properties.arguments;
   assert.equal(args.type, "object");
   assert.equal(args.additionalProperties, false, "arguments is closed");
@@ -84,7 +85,9 @@ test("action enum equals kit ACTIONS and the description covers every action", {
   assert.equal(tool.name, "sessionbus");
   assert.equal(tool.parameters.properties.action.type, "string");
   assert.deepEqual(tool.parameters.properties.action.enum, [...ACTIONS]);
-  assert.equal(ACTIONS.length, 13);
+  assert.equal(ACTIONS.length, 18);
+  assert.deepEqual(ACTIONS.filter((action) => action.startsWith("transfer.")),
+    ["transfer.offer", "transfer.request", "transfer.accept", "transfer.cancel", "transfer.status"]);
 
   const description = tool.description;
   for (const line of UPSTREAM_DESCRIPTION_LINES) {

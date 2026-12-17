@@ -49,7 +49,7 @@ Diagrams of the plugin and the lane worker: [docs/ARCHITECTURE.md](ARCHITECTURE.
 - Node must meet the installed OpenClaw release's requirement: 2026.8.2 accepts
   `>=22.22.3 <23 || >=24.15.0 <25 || >=25.9.0`; 2026.9.5+ requires
   `>=24.16.0 <25 || >=26.1.0`.
-- Sessionbus 0.5.12 (at least 0.5.8 on every host that runs lanes: an older daemon still sends
+- Sessionbus 0.5.16 for file exchange (at least 0.5.8 on every host that runs lanes: an older daemon still sends
   `idle_message`, which the worker refuses, so no lane opens).
 - The OpenClaw Gateway and the Sessionbus daemon run under the same OS user (the daemon socket is
   reached in-process; no network hop).
@@ -62,7 +62,7 @@ Diagrams of the plugin and the lane worker: [docs/ARCHITECTURE.md](ARCHITECTURE.
 curl -fsSL https://raw.githubusercontent.com/imortkz/openclaw-peer/main/scripts/install.sh | sh
 ```
 
-Set `OPENCLAW_PEER_VERSION=v0.2.1` to pin a tag. The installer verifies the archive checksum,
+Set `OPENCLAW_PEER_VERSION=v0.2.2` to pin a tag. The installer verifies the archive checksum,
 installs the worker in `~/.local/libexec/sessionbus/openclaw` with a `~/.local/bin/openclaw-peer`
 link, and places the packed plugin beside it. It prints the plugin install, Gateway restart, and
 Sessionbus daemon setup commands; it does not change OpenClaw or `service.env` itself.
@@ -102,7 +102,7 @@ go build -mod=vendor -trimpath \
 openclaw-peer --version
 ```
 
-The version check prints `openclaw-peer v0.2.1 (<commit>)`. Sessionbus's Linux and macOS
+The version check prints `openclaw-peer v0.2.2 (<commit>)`. Sessionbus's Linux and macOS
 installers put `~/.local/bin` on the daemon service's `PATH`; otherwise add the binary's
 directory to that service `PATH`. The `openclaw` command must be on the same service `PATH`.
 In `${XDG_CONFIG_HOME:-$HOME/.config}/sessionbus/service.env`, append `openclaw-peer` to

@@ -38,7 +38,11 @@ func run() int {
 	}
 	defer bridge.Close()
 	w := lane.New(cfg, bridge)
-	worker := kit.NewWorker(w)
+	worker, err := kit.NewWorkerWithTransfers(w, w)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "openclaw-peer:", err)
+		return 1
+	}
 	w.SetCaller(worker.Caller())
 	bridge.ServeActions(worker.Caller())
 	w.SetShutdown(worker.Shutdown)

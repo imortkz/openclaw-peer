@@ -464,7 +464,7 @@ func TestAttachDoesNotPublishNativeAfterBridgeLoss(t *testing.T) {
 	}
 	defer lock.Close()
 	var child *acp.Process
-	_, err = w.attach(context.Background(), lock, "lane", "test-session", kit.OpenOptions{}, func(p *acp.Process) (string, error) {
+	_, err = w.attach(context.Background(), lock, "lane", "test-session", t.TempDir(), kit.OpenOptions{}, func(p *acp.Process) (string, error) {
 		child = p
 		return "native-session", nil
 	})
